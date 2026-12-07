@@ -24,45 +24,37 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-
-
-      # Stockfish ARM64 binary — GitHub Actions'da çekilir
-      # Repo'ya binary commit etmek yerine burada indiriyoruz
+      # Stockfish ARM64 binary'si libstockfish.so adiyla jniLibs'e konur (sadece "full" surum)
       - name: Download Stockfish ARM64
         run: |
-          mkdir -p app/src/main/assets
-          curl -L "https://github.com/official-stockfish/Stockfish/releases/download/sf_17/stockfish-android-armv8.tar" \
-            -o /tmp/sf.tar || true
-          # tar varsa aç, yoksa boş placeholder bırak (build geçsin, runtime'da hata verir)
-          if [ -f /tmp/sf.tar ]; then
-            tar -xf /tmp/sf.tar -C /tmp/
-            find /tmp -name "stockfish*" -type f | head -1 | xargs -I{} cp {} app/src/main/assets/stockfish || true
-          fi
-          # Placeholder: CI'da download başarısız olursa bile build kırılmasın
-          if [ ! -f app/src/main/assets/stockfish ]; then
-            echo "PLACEHOLDER - replace with real binary" > app/src/main/assets/stockfish
-          fi
+          mkdir -p /tmp/sf app/src/full/jniLibs/arm64-v8a
+          curl -fL "https://github.com/official-stockfish/Stockfish/releases/download/sf_17/stockfish-android-armv8.tar" -o /tmp/sf.tar
+          tar -xf /tmp/sf.tar -C /tmp/sf
+          SF=$(find /tmp/sf -type f -name 'stockfish*' -size +1M | head -1)
+          test -n "$SF"
+          cp "$SF" app/src/full/jniLibs/arm64-v8a/libstockfish.so
+          ls -la app/src/full/jniLibs/arm64-v8a/
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build APKs (lite + full)
+        run: gradle assembleLiteDebug assembleFullDebug --stacktrace
+
+      - name: Rename APKs
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/lite/debug/app-lite-debug.apk out/ChessAI-lite.apk
+          cp app/build/outputs/apk/full/debug/app-full-debug.apk out/ChessAI-full.apk
+          ls -la out
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChessAI-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ChessAI-${{ github.sha }}
+          path: out/*.apk
           retention-days: 30
 
       # Sadece main/master push'unda release oluştur
@@ -72,12 +64,13 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: "Build #${{ github.run_number }}"
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            out/ChessAI-full.apk
+            out/ChessAI-lite.apk
           body: |
             Otomatik build — commit `${{ github.sha }}`
-            
-            > **Not:** Bu debug APK'dır. `assets/stockfish` placeholder içeriyorsa
-            > gerçek Stockfish binary'sini `app/src/main/assets/stockfish` yoluna koyup
-            > tekrar build et.
+
+            - **ChessAI-full.apk** → Stockfish dahil, asıl uygulama
+            - **ChessAI-lite.apk** → Motor yok, küçük; kurulum testi için
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

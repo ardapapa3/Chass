@@ -11,5 +11,5 @@ app/build/
 *.aab
 
 # Stockfish binary — repoya commit etme, CI indirir
-# Lokal geliştirme için kendi binary'ni koy, commit'leme
-app/src/main/assets/stockfish
+# Lokal: app/src/full/jniLibs/arm64-v8a/libstockfish.so olarak koy
+app/src/full/jniLibs/

@@ -8,26 +8,17 @@ Chess.com Android uygulaması üstünde çalışan overlay. Ekranı okur, Stockf
 
 ### 1. Stockfish Binary
 
-APK'ya dahil edilmesi gereken Stockfish ARM binary'sini indir:
+CI otomatik indirir. Elle derlemek istersen `stockfish-android-armv8` dosyasını şuraya koy:
 
 ```
-https://github.com/official-stockfish/Stockfish/releases
-```
-
-İndir: `stockfish-android-armv8` (arm64-v8a için)
-
-Dosyayı şuraya koy:
-```
-app/src/main/assets/stockfish
+app/src/full/jniLibs/arm64-v8a/libstockfish.so
 ```
 
 ### 2. Build
 
-Android Studio ile aç → Build → Build APK  
-veya terminal:
 ```bash
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+gradle assembleFullDebug   # Stockfish dahil
+gradle assembleLiteDebug   # motor yok (kurulum testi)
 ```
 
 ### 3. İzinler

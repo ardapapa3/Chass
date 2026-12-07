@@ -58,8 +58,13 @@ public class StockfishBridge {
 
     private void startEngine() {
         try {
-            File sfFile = copyAsset("stockfish");
-            sfFile.setExecutable(true);
+            // Android 10+ veri klasorunden calistirmaya izin vermez;
+            // binary libstockfish.so adiyla nativeLibraryDir'e kurulur.
+            File sfFile = new File(ctx.getApplicationInfo().nativeLibraryDir, "libstockfish.so");
+            if (!sfFile.exists()) {
+                Log.e(TAG, "libstockfish.so yok (lite surum?): " + sfFile);
+                return;
+            }
 
             ProcessBuilder pb = new ProcessBuilder(sfFile.getAbsolutePath());
             pb.redirectErrorStream(true);
