@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChessAI</string>
+    <color name="bg_dark">#111111</color>
+    <color name="accent_green">#1E8C3C</color>
+
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">#111111</item>
+    </style>
+</resources>

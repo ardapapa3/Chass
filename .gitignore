@@ -1,0 +1,15 @@
+# Build outputs
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+app/build/
+*.apk
+*.aab
+
+# Stockfish binary — repoya commit etme, CI indirir
+# Lokal geliştirme için kendi binary'ni koy, commit'leme
+app/src/main/assets/stockfish
