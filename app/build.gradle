@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.chessoverlay'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.chessai.overlay"
+        minSdk 26
+        targetSdk 33
+        versionCode 2
+        versionName "1.1"
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    flavorDimensions 'engine'
+    productFlavors {
+        lite {
+            dimension 'engine'
+        }
+        full {
+            dimension 'engine'
+        }
+        probe {
+            dimension 'engine'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    sourceSets {
+        full {
+            jniLibs.srcDirs = ['src/full/jniLibs']
+        }
+    }
+}
+
+dependencies {
+}
