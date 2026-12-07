@@ -1,15 +1,11 @@
 // Java 8, Android
 // Floating ayarlar paneli — toggle butonun altında açılır/kapanır.
-// Depth, MoveTime, ELO, CaptureInterval ayarları.
-// TYPE_APPLICATION_OVERLAY, dokunulabilir.
 package com.chessoverlay;
 
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -45,13 +41,9 @@ public class SettingsPanel {
         buildPanel();
     }
 
-    // ─── Panel oluştur ───────────────────────────────────────────────────────
-
     private void buildPanel() {
-        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
         int panelW = (int) dp(260);
 
-        // Ana container
         LinearLayout root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -61,7 +53,7 @@ public class SettingsPanel {
         bg.setCornerRadius(dp(12));
         root.setBackground(bg);
 
-        // ── Başlık ──────────────────────────────────────────────────────────
+        // Başlık
         TextView title = new TextView(ctx);
         title.setText("⚙  Ayarlar");
         title.setTextColor(Color.WHITE);
@@ -69,7 +61,7 @@ public class SettingsPanel {
         title.setPadding(0, 0, 0, dp(10));
         root.addView(title);
 
-        // ── Derinlik ────────────────────────────────────────────────────────
+        // Derinlik
         root.addView(label("Derinlik (Depth): " + settings.depth));
         TextView depthVal = (TextView) root.getChildAt(root.getChildCount() - 1);
         SeekBar depthBar = seekBar(1, 30, settings.depth - 1);
@@ -83,10 +75,9 @@ public class SettingsPanel {
         });
         root.addView(depthBar);
 
-        // ── Süre (MoveTime) ─────────────────────────────────────────────────
+        // Süre
         root.addView(label("Düşünme Süresi: " + settings.moveTimeMs + " ms"));
         TextView timeVal = (TextView) root.getChildAt(root.getChildCount() - 1);
-        // 100ms adımlarla 100-5000ms
         SeekBar timeBar = seekBar(0, 49, settings.moveTimeMs / 100 - 1);
         timeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int p, boolean u) {
@@ -98,20 +89,18 @@ public class SettingsPanel {
         });
         root.addView(timeBar);
 
-        // Süre mi, Derinlik mi?
         CheckBox useMoveTimeCb = checkBox("Süre kullan (kapalı = Derinlik)", settings.useMoveTime);
         useMoveTimeCb.setOnCheckedChangeListener((v, c) -> settings.useMoveTime = c);
         root.addView(useMoveTimeCb);
 
         divider(root);
 
-        // ── ELO ─────────────────────────────────────────────────────────────
+        // ELO
         CheckBox eloCb = checkBox("ELO sınırı aktif", settings.eloEnabled);
         root.addView(eloCb);
 
         root.addView(label("ELO: " + settings.elo));
         TextView eloVal = (TextView) root.getChildAt(root.getChildCount() - 1);
-        // 500-3200 arası
         SeekBar eloBar = seekBar(0, 270, (settings.elo - 500) / 10);
         eloBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int p, boolean u) {
@@ -132,10 +121,9 @@ public class SettingsPanel {
 
         divider(root);
 
-        // ── Tarama Hızı ─────────────────────────────────────────────────────
+        // Tarama Hızı
         root.addView(label("Tarama Hızı: " + settings.captureIntervalMs + " ms"));
         TextView capVal = (TextView) root.getChildAt(root.getChildCount() - 1);
-        // 300-2000ms
         SeekBar capBar = seekBar(0, 17, (settings.captureIntervalMs - 300) / 100);
         capBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int p, boolean u) {
@@ -149,24 +137,45 @@ public class SettingsPanel {
 
         divider(root);
 
-        // ── Kaydet butonu ────────────────────────────────────────────────────
+        // Kaydet | Kapat buton satırı
+        LinearLayout btnRow = new LinearLayout(ctx);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = dp(6);
+        btnRow.setLayoutParams(rowLp);
+
         Button saveBtn = new Button(ctx);
-        saveBtn.setText("Kaydet & Uygula");
+        saveBtn.setText("Kaydet");
         saveBtn.setTextColor(Color.WHITE);
+        saveBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         GradientDrawable btnBg = new GradientDrawable();
         btnBg.setColor(Color.argb(255, 30, 140, 60));
         btnBg.setCornerRadius(dp(8));
         saveBtn.setBackground(btnBg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
-        lp.topMargin = dp(6);
-        saveBtn.setLayoutParams(lp);
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        saveLp.rightMargin = dp(4);
+        saveBtn.setLayoutParams(saveLp);
         saveBtn.setOnClickListener(v -> {
             settings.save(ctx);
             if (listener != null) listener.onChange(settings);
             hide();
         });
-        root.addView(saveBtn);
+
+        Button closeBtn = new Button(ctx);
+        closeBtn.setText("Kapat");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        GradientDrawable closeBg = new GradientDrawable();
+        closeBg.setColor(Color.argb(255, 90, 40, 40));
+        closeBg.setCornerRadius(dp(8));
+        closeBtn.setBackground(closeBg);
+        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
+        closeBtn.setOnClickListener(v -> hide());
+
+        btnRow.addView(saveBtn);
+        btnRow.addView(closeBtn);
+        root.addView(btnRow);
 
         panelView = root;
 
@@ -178,10 +187,8 @@ public class SettingsPanel {
                 PixelFormat.TRANSLUCENT);
         panelParams.gravity = Gravity.TOP | Gravity.RIGHT;
         panelParams.x = 0;
-        panelParams.y = (int) dp(160); // toggle butonun altı
+        panelParams.y = (int) dp(160);
     }
-
-    // ─── Göster/Gizle ────────────────────────────────────────────────────────
 
     public void toggle() {
         if (visible) hide(); else show();
@@ -202,8 +209,6 @@ public class SettingsPanel {
     public void destroy() {
         if (visible) hide();
     }
-
-    // ─── Yardımcılar ─────────────────────────────────────────────────────────
 
     private TextView label(String text) {
         TextView tv = new TextView(ctx);
