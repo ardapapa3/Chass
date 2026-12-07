@@ -124,4 +124,48 @@ public class StockfishBridge {
                 String bestMove = null;
                 String line;
                 while ((line = sfOut.readLine()) != null) {
-                    if (line.startsW
+                    if (line.startsWith("bestmove")) {
+                        String[] parts = line.split("\\s+");
+                        if (parts.length >= 2 && !parts[1].equals("(none)")) {
+                            bestMove = parts[1];
+                        }
+                        break;
+                    }
+                }
+
+                final String result = bestMove;
+                if (cb != null) cb.onBestMove(result);
+
+            } catch (Exception e) {
+                Log.e(TAG, "setPosition hatası", e);
+            }
+        });
+    }
+
+    public void updateSettings(AppSettings s) {
+        this.settings = s;
+        executor.submit(() -> {
+            send("stop");
+            applySettings();
+        });
+    }
+
+    public void destroy() {
+        try {
+            if (sfIn != null) send("quit");
+            if (sfProcess != null) sfProcess.destroy();
+        } catch (Exception ignored) {}
+        executor.shutdownNow();
+    }
+
+    private void send(String cmd) {
+        if (sfIn != null) sfIn.println(cmd);
+    }
+
+    private void waitFor(String token) throws IOException {
+        String line;
+        while ((line = sfOut.readLine()) != null) {
+            if (line.contains(token)) break;
+        }
+    }
+}
