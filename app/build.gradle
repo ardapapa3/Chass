@@ -29,6 +29,10 @@ android {
         full {
             dimension 'engine'
         }
+        // probe = izinsiz, sadece kurulum testi
+        probe {
+            dimension 'engine'
+        }
     }
 
     buildTypes {

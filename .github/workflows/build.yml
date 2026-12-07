@@ -41,13 +41,14 @@ jobs:
           gradle-version: '8.4'
 
       - name: Build APKs (lite + full)
-        run: gradle assembleLiteDebug assembleFullDebug --stacktrace
+        run: gradle assembleLiteDebug assembleFullDebug assembleProbeDebug --stacktrace
 
       - name: Rename APKs
         run: |
           mkdir -p out
           cp app/build/outputs/apk/lite/debug/app-lite-debug.apk out/ChessAI-lite.apk
           cp app/build/outputs/apk/full/debug/app-full-debug.apk out/ChessAI-full.apk
+          cp app/build/outputs/apk/probe/debug/app-probe-debug.apk out/ChessAI-probe.apk
           ls -la out
 
       - name: Upload APK artifact
@@ -67,10 +68,12 @@ jobs:
           files: |
             out/ChessAI-full.apk
             out/ChessAI-lite.apk
+            out/ChessAI-probe.apk
           body: |
             Otomatik build — commit `${{ github.sha }}`
 
             - **ChessAI-full.apk** → Stockfish dahil, asıl uygulama
             - **ChessAI-lite.apk** → Motor yok, küçük; kurulum testi için
+            - **ChessAI-probe.apk** → İzinsiz test sürümü; sadece yüklenip yüklenmediğini görmek için
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
