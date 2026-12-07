@@ -1,7 +1,4 @@
 // Android Foreground Service, Java 8
-// MediaProjection ile ekranı okur, BoardParser ile FEN üretir,
-// Stockfish ile en iyi hamleyi hesaplar, OverlayView ile ok çizer.
-// Sağda: [▶] toggle + [⚙] settings butonu → SettingsPanel açılır/kapanır.
 package com.chessoverlay;
 
 import android.app.Notification;
@@ -29,7 +26,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -42,7 +38,7 @@ public class OverlayService extends Service {
 
     private WindowManager    wm;
     private OverlayView      arrowView;
-    private View             floatPanel;    // toggle + settings butonu
+    private View             floatPanel;
     private SettingsPanel    settingsPanel;
 
     private MediaProjection  projection;
@@ -58,8 +54,6 @@ public class OverlayService extends Service {
     private Handler          captureHandler;
 
     private boolean          running = false;
-
-    // ─── Lifecycle ───────────────────────────────────────────────────────────
 
     @Override
     public void onCreate() {
@@ -107,14 +101,11 @@ public class OverlayService extends Service {
         super.onDestroy();
     }
 
-    // ─── View kurulumu ───────────────────────────────────────────────────────
-
     private void setupViews() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int sw = dm.widthPixels;
         int sh = dm.heightPixels;
 
-        // Transparan ok canvas (touch almaz)
         arrowView = new OverlayView(this);
         WindowManager.LayoutParams arrowLp = new WindowManager.LayoutParams(
                 sw, sh,
@@ -126,7 +117,6 @@ public class OverlayService extends Service {
         arrowLp.gravity = Gravity.TOP | Gravity.LEFT;
         wm.addView(arrowView, arrowLp);
 
-        // Floating panel: [▶ Başlat] ve [⚙] yan yana
         floatPanel = buildFloatPanel(sh);
         WindowManager.LayoutParams panelLp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -139,11 +129,9 @@ public class OverlayService extends Service {
         panelLp.y = sh / 3;
         wm.addView(floatPanel, panelLp);
 
-        // Ayarlar paneli (başta gizli)
         settingsPanel = new SettingsPanel(this, wm, settings, newSettings -> {
             settings = newSettings;
             stockfish.updateSettings(newSettings);
-            // Tarama aralığını güncelle
             if (running) {
                 captureHandler.removeCallbacks(captureLoop);
                 captureHandler.post(captureLoop);
@@ -162,11 +150,9 @@ public class OverlayService extends Service {
         bg.setCornerRadius(dp(16));
         root.setBackground(bg);
 
-        // ▶ / ■ toggle butonu
         TextView toggleBtn = roundIconBtn("▶", Color.argb(255, 30, 160, 70));
         root.addView(toggleBtn);
 
-        // ⚙ ayarlar butonu
         TextView settingsBtn = roundIconBtn("⚙", Color.argb(255, 60, 60, 80));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -175,7 +161,6 @@ public class OverlayService extends Service {
         settingsBtn.setLayoutParams(slp);
         root.addView(settingsBtn);
 
-        // Toggle mantığı
         toggleBtn.setOnClickListener(v -> {
             if (!running) {
                 startCapture();
@@ -193,7 +178,6 @@ public class OverlayService extends Service {
             }
         });
 
-        // Settings toggle
         settingsBtn.setOnClickListener(v -> settingsPanel.toggle());
 
         return root;
@@ -213,8 +197,6 @@ public class OverlayService extends Service {
         tv.setBackground(bg);
         return tv;
     }
-
-    // ─── Ekran yakalama döngüsü ──────────────────────────────────────────────
 
     private void startCapture() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -238,6 +220,12 @@ public class OverlayService extends Service {
 
     private void processFrame() {
         if (imageReader == null) return;
+
+        if (!stockfish.isReady()) {
+            mainHandler.post(() -> arrowView.showStatus("Stockfish yüklü değil\n(full APK gerekli)"));
+            return;
+        }
+
         Image image = imageReader.acquireLatestImage();
         if (image == null) return;
         try {
@@ -245,7 +233,10 @@ public class OverlayService extends Service {
             String fen = boardParser.parseBitmap(bmp);
             bmp.recycle();
 
-            if (fen == null || fen.isEmpty()) return;
+            if (fen == null || fen.isEmpty()) {
+                mainHandler.post(() -> arrowView.showStatus("Board tespit edilemedi"));
+                return;
+            }
 
             stockfish.setPosition(fen, bestMove -> {
                 if (bestMove == null || bestMove.length() < 4) return;
@@ -293,8 +284,6 @@ public class OverlayService extends Service {
         if (imageReader    != null) { imageReader.close();      imageReader    = null; }
     }
 
-    // ─── Notification ────────────────────────────────────────────────────────
-
     private Notification buildNotification() {
         NotificationChannel ch = new NotificationChannel(
                 CHANNEL_ID, "Chess Overlay", NotificationManager.IMPORTANCE_LOW);
@@ -312,4 +301,4 @@ public class OverlayService extends Service {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
                 getResources().getDisplayMetrics());
     }
-}
+                    }
