@@ -1,7 +1,5 @@
 // Java 8, Android
-// Assets'teki "stockfish" binary'yi private files'a kopyalar, Process olarak çalıştırır.
-// UCI protokolü üzerinden FEN gönderir, bestmove alır.
-// Ayarlar: depth, moveTime (ms), elo (UCI_LimitStrength + UCI_Elo)
+// libstockfish.so → nativeLibraryDir'den çalıştırır, UCI protokolü ile iletişir.
 package com.chessoverlay;
 
 import android.content.Context;
@@ -27,15 +25,16 @@ public class StockfishBridge {
     private Process sfProcess;
     private PrintWriter sfIn;
     private BufferedReader sfOut;
+    private volatile boolean engineReady = false;
 
     private ExecutorService executor = Executors.newSingleThreadExecutor();
-
-    // Ayarlar — SettingsManager'dan çekilir
     private AppSettings settings;
 
     public interface BestMoveCallback {
-        void onBestMove(String move); // "e2e4" veya null
+        void onBestMove(String move);
     }
+
+    public boolean isReady() { return engineReady; }
 
     public StockfishBridge() {}
 
@@ -43,11 +42,6 @@ public class StockfishBridge {
         this.ctx = context;
         this.settings = settings;
         executor.submit(this::startEngine);
-    }
-
-    // eski imza uyumluluğu için — OverlayService'teki çağrı güncellendi
-    public void init() {
-        // Context OverlayService tarafından inject edilecek, bu stub
     }
 
     public void setContext(Context ctx, AppSettings settings) {
@@ -58,11 +52,14 @@ public class StockfishBridge {
 
     private void startEngine() {
         try {
-            // Android 10+ veri klasorunden calistirmaya izin vermez;
-            // binary libstockfish.so adiyla nativeLibraryDir'e kurulur.
             File sfFile = new File(ctx.getApplicationInfo().nativeLibraryDir, "libstockfish.so");
             if (!sfFile.exists()) {
-                Log.e(TAG, "libstockfish.so yok (lite surum?): " + sfFile);
+                Log.e(TAG, "libstockfish.so BULUNAMADI. Yol: " + sfFile.getAbsolutePath()
+                        + " — full flavor ile derlendi mi?");
+                File dir = new File(ctx.getApplicationInfo().nativeLibraryDir);
+                File[] libs = dir.listFiles();
+                if (libs != null) for (File l : libs) Log.e(TAG, "  bulundu: " + l.getName());
+                else Log.e(TAG, "  nativeLibraryDir listelenemedi");
                 return;
             }
 
@@ -78,7 +75,8 @@ public class StockfishBridge {
             applySettings();
             send("isready");
             waitFor("readyok");
-            Log.d(TAG, "Stockfish hazır");
+            engineReady = true;
+            Log.d(TAG, "Stockfish hazır — " + sfFile.getAbsolutePath());
         } catch (Exception e) {
             Log.e(TAG, "Engine başlatma hatası", e);
         }
@@ -99,12 +97,11 @@ public class StockfishBridge {
         send("setoption name Hash value 128");
     }
 
-    /**
-     * FEN pozisyonunu ayarla, Stockfish'i çalıştır, bestMove callback'e gönder.
-     * depth veya moveTime ayarına göre "go" komutu seçilir.
-     */
     public void setPosition(String fen, BestMoveCallback cb) {
-        if (sfProcess == null || sfIn == null) return;
+        if (!engineReady || sfProcess == null || sfIn == null) {
+            Log.w(TAG, "setPosition çağrıldı ama engine hazır değil — atlanıyor");
+            return;
+        }
 
         executor.submit(() -> {
             try {
@@ -127,62 +124,4 @@ public class StockfishBridge {
                 String bestMove = null;
                 String line;
                 while ((line = sfOut.readLine()) != null) {
-                    if (line.startsWith("bestmove")) {
-                        String[] parts = line.split("\\s+");
-                        if (parts.length >= 2 && !parts[1].equals("(none)")) {
-                            bestMove = parts[1];
-                        }
-                        break;
-                    }
-                }
-
-                final String result = bestMove;
-                if (cb != null) cb.onBestMove(result);
-
-            } catch (Exception e) {
-                Log.e(TAG, "setPosition hatası", e);
-            }
-        });
-    }
-
-    public void updateSettings(AppSettings s) {
-        this.settings = s;
-        executor.submit(() -> {
-            send("stop");
-            applySettings();
-        });
-    }
-
-    public void destroy() {
-        try {
-            if (sfIn != null) send("quit");
-            if (sfProcess != null) sfProcess.destroy();
-        } catch (Exception ignored) {}
-        executor.shutdownNow();
-    }
-
-    private void send(String cmd) {
-        if (sfIn != null) sfIn.println(cmd);
-    }
-
-    private void waitFor(String token) throws IOException {
-        String line;
-        while ((line = sfOut.readLine()) != null) {
-            if (line.contains(token)) break;
-        }
-    }
-
-    // Assets'ten private data dizinine kopyala
-    private File copyAsset(String name) throws IOException {
-        File out = new File(ctx.getFilesDir(), name);
-        if (out.exists()) return out;
-
-        try (InputStream in = ctx.getAssets().open(name);
-             FileOutputStream fos = new FileOutputStream(out)) {
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
-        }
-        return out;
-    }
-}
+                    if (line.startsW
